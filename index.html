@@ -2,7 +2,8 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Критически важно для мобильных: запрет зума и правильный масштаб -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>WEBPANIC | ROOT SHELL</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap');
@@ -14,17 +15,20 @@
             --font-stack: 'Fira Code', monospace;
         }
 
+        * { box-sizing: border-box; }
+
         body {
             background-color: var(--term-bg);
             color: var(--term-green);
             font-family: var(--font-stack);
             margin: 0;
-            overflow: hidden;
+            overflow: hidden; /* Блокируем скролл всей страницы, скроллим только блоки */
             font-size: 14px;
+            height: 100vh;
+            width: 100vw;
         }
 
-        /* === ��� (CSS GENERATED) === */
-        /* �������� �����, ������� �������� ��� ��������� */
+        /* === ГЕНЕРАЦИЯ ФОНА (СЕТКА) === */
         #bg-layer {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -37,7 +41,7 @@
             opacity: 0.5;
         }
 
-        /* ���������� �� ����� (��������) */
+        /* Виньетка (затемнение краев) */
         #vignette {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -46,7 +50,7 @@
             pointer-events: none;
         }
 
-        /* ������ ������� �������� */
+        /* Сканлайны (эффект монитора) */
         .scanlines {
             position: fixed;
             top: 0; left: 0; width: 100%; height: 100%;
@@ -57,48 +61,44 @@
             z-index: 99;
         }
 
+        /* === ГЛАВНЫЙ КОНТЕЙНЕР === */
         #container {
             display: flex;
-            height: 100vh;
+            height: 100%;
             position: relative;
             z-index: 10;
         }
 
-        /* === ������� === */
+        /* === ЛЕВАЯ ПАНЕЛЬ (PC) === */
         #sidebar {
             width: 300px;
-            background: rgba(0, 10, 0, 0.9);
+            min-width: 300px;
+            background: rgba(0, 10, 0, 0.95);
             border-right: 1px solid var(--term-dim);
             padding: 25px;
             display: flex;
             flex-direction: column;
             backdrop-filter: blur(5px);
+            overflow-y: auto;
         }
 
-        /* === ���� �������� === */
         .profile-pic {
-            width: 150px;
-            height: 150px;
+            width: 140px;
+            height: 140px;
             border: 2px solid var(--term-green);
             border-radius: 50%;
-            margin: 0 auto 20px;
-            /* �����: �������� ������ ���������� avatar.jpg � ������ ����� � ������ */
+            margin: 0 auto 15px;
+            /* Ссылка на аватар */
             background: url('avatar.jpg') no-repeat center center;
             background-size: cover;
-            
-            /* ���� �������� ���, ����� ������� �������� */
-            background-color: #000; 
-            
-            box-shadow: 0 0 25px var(--term-dim);
-            transition: transform 0.3s ease;
+            background-color: #000;
+            box-shadow: 0 0 20px var(--term-dim);
         }
-        .profile-pic:hover { transform: scale(1.05); }
 
-        /* ������� WEBPANIC (�����) */
         h1.glitch {
             text-align: center;
-            font-size: 32px;
-            margin: 0 0 20px 0;
+            font-size: 28px;
+            margin: 10px 0;
             color: #fff;
             text-shadow: 0 0 5px var(--term-green);
             letter-spacing: 2px;
@@ -116,35 +116,45 @@
             border-top: 1px dashed var(--term-dim);
             padding-top: 15px;
             font-size: 13px;
-            line-height: 1.8;
+            line-height: 1.6;
             color: #ccc;
         }
         .st-val { color: var(--term-green); font-weight: bold; }
 
-        /* === �������� === */
+        /* === ТЕРМИНАЛ === */
         #terminal-window {
             flex: 1;
-            padding: 20px;
+            padding: 15px;
             overflow-y: auto;
             display: flex;
             flex-direction: column;
+            background: rgba(0, 0, 0, 0.3);
+            -webkit-overflow-scrolling: touch; /* Плавный скролл на iOS */
         }
 
         .line {
             margin-bottom: 4px;
             white-space: pre-wrap;
-            opacity: 0;
-            animation: fadeIn 0.1s forwards;
+            word-wrap: break-word;
         }
-        @keyframes fadeIn { to { opacity: 1; } }
+
+        /* Контейнер для ASCII логотипа */
+        .ascii-logo {
+            font-weight: bold; 
+            color: #fff;
+            line-height: 1.1;
+            white-space: pre;
+        }
 
         .input-area {
             display: flex;
             margin-top: 10px;
             align-items: center;
             background: rgba(0, 255, 0, 0.05);
-            padding: 10px;
+            padding: 8px;
             border-left: 3px solid var(--term-green);
+            min-height: 45px; /* Удобно для пальца */
+            flex-shrink: 0;
         }
 
         input#cmd {
@@ -152,13 +162,13 @@
             border: none;
             color: #fff;
             font-family: var(--font-stack);
-            font-size: 15px;
+            font-size: 16px; /* 16px - стандарт iOS, чтобы не зумило */
             flex: 1;
             outline: none;
             margin-left: 10px;
+            width: 100%;
         }
 
-        /* ����� */
         .prompt-user { color: var(--term-green); font-weight: bold; }
         .prompt-host { color: #5ea1ff; }
         .c-white { color: #fff; }
@@ -166,9 +176,71 @@
         .c-warn { color: #ffcc00; }
         .c-err { color: #ff3333; }
 
-        ::-webkit-scrollbar { width: 8px; }
+        /* === МОБИЛЬНАЯ АДАПТАЦИЯ (CSS Media Queries) === */
+        @media screen and (max-width: 768px) {
+            #container {
+                flex-direction: column;
+            }
+
+            /* Сайдбар превращается в верхнюю панель */
+            #sidebar {
+                width: 100%;
+                min-width: 100%;
+                height: auto;
+                max-height: 90px; /* Компактно */
+                padding: 10px 15px;
+                border-right: none;
+                border-bottom: 1px solid var(--term-dim);
+                flex-direction: row;
+                align-items: center;
+                justify-content: flex-start;
+                flex-shrink: 0;
+            }
+
+            .profile-pic {
+                width: 50px;
+                height: 50px;
+                margin: 0;
+                margin-right: 15px;
+                border-width: 1px;
+            }
+
+            h1.glitch {
+                font-size: 22px;
+                margin: 0;
+                text-align: left;
+            }
+
+            /* Скрываем лишнюю инфу на мобиле */
+            .status-box {
+                display: none;
+            }
+            
+            /* Настройки терминала для телефона */
+            #terminal-window {
+                padding: 10px;
+            }
+
+            .ascii-logo {
+                font-size: 7px; /* Очень мелкий шрифт для лого */
+                overflow-x: auto; /* Скролл если не влезает */
+                display: block;
+            }
+
+            .line {
+                font-size: 13px;
+            }
+            
+            /* Поднимаем поле ввода чуть выше, если открыта клава (опционально) */
+            .input-area {
+                margin-bottom: 5px;
+            }
+        }
+
+        /* Скроллбар */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
         ::-webkit-scrollbar-track { background: #000; }
-        ::-webkit-scrollbar-thumb { background: var(--term-dim); }
+        ::-webkit-scrollbar-thumb { background: var(--term-dim); border-radius: 2px; }
     </style>
 </head>
 <body>
@@ -178,27 +250,25 @@
 <div id="vignette"></div>
 
 <div id="container">
-    <!-- ������� -->
+    <!-- ЛЕВАЯ ПАНЕЛЬ (НА МОБИЛЕ - ВЕРХНЯЯ) -->
     <div id="sidebar">
-        <!-- ���� ����������� avatar.jpg -->
         <div class="profile-pic"></div>
         
-        <h1 class="glitch">WEBPANIC</h1>
-        
-        <div class="status-box">
-            <p>[ SYSTEM INFO ]</p>
-            <p>USER: <span class="st-val">ROOT</span></p>
-            <p>STATUS: <span class="st-val">UNTRACEABLE</span></p>
-            <p>NODE: <span class="st-val">DARK-NET</span></p>
-            <br>
-            <p>[ CAPABILITIES ]</p>
-            <p>? <span class="st-val">Network Intrusion</span></p>
-            <p>? <span class="st-val">Payload Delivery</span></p>
-            <p>? <span class="st-val">Ghost Protocol</span></p>
+        <div>
+            <h1 class="glitch">WEBPANIC</h1>
+            <!-- Этот блок виден только на ПК -->
+            <div class="status-box">
+                <p>USER: <span class="st-val">ROOT</span></p>
+                <p>STATUS: <span class="st-val">UNTRACEABLE</span></p>
+                <br>
+                <p>[ MODULES ]</p>
+                <p>● Scanning</p>
+                <p>● Exploits</p>
+            </div>
         </div>
     </div>
 
-    <!-- �������� -->
+    <!-- ТЕРМИНАЛ -->
     <div id="terminal-window" onclick="document.getElementById('cmd').focus()">
         <div id="history"></div>
         <div class="input-area">
@@ -213,6 +283,7 @@
     const input = document.getElementById('cmd');
     const termWindow = document.getElementById('terminal-window');
 
+    // Функция печати
     function print(html, delay = 0) {
         return new Promise(resolve => {
             setTimeout(() => {
@@ -220,38 +291,39 @@
                 div.className = 'line';
                 div.innerHTML = html;
                 historyDiv.appendChild(div);
+                // Прокрутка вниз
                 termWindow.scrollTop = termWindow.scrollHeight;
                 resolve();
             }, delay);
         });
     }
 
-    // ����� ������ ������� "WEBPANIC"
+    // ASCII Логотип (адаптируется CSS-ом)
     const bootLogo = `
-<span class="c-white" style="font-weight:bold;">
+<div class="ascii-logo">
 __          __  ______   ____    _____     _      _   _   _____    ______ 
 \\ \\        / / |  ____| |  _ \\  |  __ \\   / \\    | \\ | | |_   _|  / ____/ 
  \\ \\  /\\  / /  | |__    | |_) | | |__) | / _ \\   |  \\| |   | |   | |      
   \\ \\/  \\/ /   |  __|   |  _ <  |  ___/ / ___ \\  | . \` |   | |   | |      
    \\  /\\  /    | |____  | |_) | | |    / /   \\ \\ | |\\  |  _| |_  | |____  
     \\/  \\/     |______| |____/  |_|   /_/     \\_\\|_| \\_| |_____|  \\_____\\ 
-</span>`;
+</div>`;
 
     const commands = {
         'help': async () => {
             await print("<span class='c-warn'>AVAILABLE COMMANDS:</span>");
-            await print("  <span class='c-blue'>neofetch</span> - System Stats");
-            await print("  <span class='c-blue'>about</span>    - Identity");
-            await print("  <span class='c-blue'>services</span> - Services List");
-            await print("  <span class='c-blue'>lookup</span>   - OSINT Scanner");
-            await print("  <span class='c-blue'>nmap</span>     - Port Scan");
+            await print("  <span class='c-blue'>neofetch</span> - Stats");
+            await print("  <span class='c-blue'>about</span>    - Info");
+            await print("  <span class='c-blue'>services</span> - DarkNet");
+            await print("  <span class='c-blue'>lookup</span>   - OSINT");
+            await print("  <span class='c-blue'>nmap</span>     - Scan");
             await print("  <span class='c-blue'>contact</span>  - Comms");
-            await print("  <span class='c-blue'>clear</span>    - Wipe Screen");
+            await print("  <span class='c-blue'>clear</span>    - Wipe");
         },
         'neofetch': async () => {
             await print(`
-<div style="display:flex; gap:20px; margin-top:10px;">
-<div style="color:#1793d1;">
+<div style="display:flex; gap:15px; margin-top:10px;">
+<div style="color:#1793d1; font-size: 10px;">
        /\\
       /  \\
      /    \\
@@ -263,44 +335,43 @@ __          __  ______   ____    _____     _      _   _   _____    ______
 <div>
 <span class="c-blue">root</span>@<span class="c-blue">webpanic</span>
 ---------------
-<span class="c-white">OS</span>: Arch Linux (Custom Kernel)
+<span class="c-white">OS</span>: Arch Linux
+<span class="c-white">Kernel</span>: 6.9.9
 <span class="c-white">Uptime</span>: 99.9%
-<span class="c-white">Shell</span>: zsh 5.9
-<span class="c-white">CPU</span>: Threadripper (64 Cores)
-<span class="c-white">RAM</span>: 128GB ECC
+<span class="c-white">CPU</span>: Threadripper
 </div>
 </div>`);
         },
         'about': async () => {
             await print("HANDLE: <span class='c-white'>WEBPANIC</span>");
-            await print("CLASS: <span class='c-white'>Elite Operator</span>");
-            await print("STATUS: <span class='c-white'>Wanted in 12 sectors</span>");
+            await print("STATUS: <span class='c-white'>Online / Hidden</span>");
+            await print("ROLE: <span class='c-white'>Elite Operator</span>");
         },
         'services': async () => {
             await print("<span class='c-warn'>[ SERVICES ]</span>");
-            await print("1. Full Dox ................ <span class='c-blue'>$150</span>");
-            await print("2. Database Access ......... <span class='c-blue'>$300</span>");
-            await print("3. Server Takedown ......... <span class='c-blue'>$600+</span>");
+            await print("1. Dox ..................... <span class='c-blue'>$150</span>");
+            await print("2. DB Access ............... <span class='c-blue'>$300</span>");
+            await print("3. Server Takedown ......... <span class='c-blue'>$600</span>");
         },
         'contact': async () => {
             await print("Jabber: <span class='c-white'>webpanic@exploit.im</span>");
             await print("Telegram: <span class='c-white'>@webpanic_root</span>");
         },
         'lookup': async (target) => {
-            if(!target) target = "Unknown";
+            if(!target) target = "Target";
             input.disabled = true;
             await print(`<span class='c-warn'>[!] SCANNING: ${target}</span>`);
-            await print("[+] Initializing Tor circuit...", 300);
-            await print("[+] Bypassing firewall rules...", 600);
-            await print("[+] Accessing data leak...", 900);
-            await print(`<span class='c-blue'>[FOUND]</span> IP: 188.***.**.** (Moscow, RU)`);
-            await print(`<span class='c-err'>[!] ENCRYPTED DATA. PAYMENT REQUIRED.</span>`);
+            await print("[+] Init Tor...", 300);
+            await print("[+] Bypassing firewall...", 600);
+            await print("[+] Fetching data...", 900);
+            await print(`<span class='c-blue'>[FOUND]</span> IP: 188.***.**.**`);
+            await print(`<span class='c-err'>[!] ENCRYPTED. PAYMENT REQUIRED.</span>`);
             input.disabled = false;
             input.focus();
         },
         'nmap': async (arg) => {
-            arg = arg || "localhost";
-            await print(`Starting Nmap scan on ${arg}...`);
+            arg = arg || "127.0.0.1";
+            await print(`Scanning ${arg}...`);
             await print(`22/tcp  OPEN  ssh`);
             await print(`80/tcp  OPEN  http`);
             await print(`443/tcp OPEN  https`);
@@ -311,14 +382,14 @@ __          __  ______   ____    _____     _      _   _   _____    ______
         }
     };
 
-    // INIT
+    // Старт
     (async () => {
         await print(bootLogo);
-        await print("Welcome to WEBPANIC Terminal.");
-        await print("Type <span class='c-warn'>'help'</span> to execute.");
+        await print("WEBPANIC Mobile Terminal v2.1");
+        await print("Type <span class='c-warn'>'help'</span>");
     })();
 
-    // INPUT HANDLER
+    // Обработка ввода
     input.addEventListener('keydown', async function(e) {
         if (e.key === 'Enter') {
             const val = this.value.trim();
@@ -328,7 +399,12 @@ __          __  ______   ____    _____     _      _   _   _____    ______
 
             if (!val) return;
 
-            await print(`<span class="prompt-user">root@webpanic</span><span class="c-white">:</span><span class="prompt-host">~#</span> <span class="c-white">${val}</span>`);
+            // Печать команды пользователя (на мобиле короткий промпт)
+            const promptHTML = (window.innerWidth < 768) 
+                ? `<span class="prompt-user">#</span> <span class="c-white">${val}</span>`
+                : `<span class="prompt-user">root@webpanic</span><span class="c-white">:</span><span class="prompt-host">~#</span> <span class="c-white">${val}</span>`;
+
+            await print(promptHTML);
             this.value = '';
 
             if (commands[cmd]) {
